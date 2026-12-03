@@ -104,6 +104,7 @@ The manual single-message and split-one workflows are being updated to populate 
 - Post-write verification now checks each part's SHA-256 as well as message ID, file ID, size, part index, and assembled size.
 - The original Telegram source message remains untouched. Cleanup applies only to newly-created derivative chunk messages if the mapping fails.
 - The Worker uses SHA-256 to validate each cached chunk before serving it. The HJ Web migration adding the nullable `sha256` column and source-group uniqueness is pending in HJ-GROUPS-WEB PR #13; do not run these updated workflows against Production until that migration is approved and applied.
+- The HJ Files `BOT_TOKEN` secret must be the exact same Telegram bot token as the Worker `TELEGRAM_BOT_TOKEN`. Bot API `file_id` values are bot-specific and cannot be reused across different bots.
 - No bulk scan or bulk mapping of the approximately 950 episodes is performed.
 
 **Verification:** code changes are on this review branch only. No GitHub Actions workflow with live Telegram secrets was run for these changes; no Telegram upload or HJ Web mapping was executed.
