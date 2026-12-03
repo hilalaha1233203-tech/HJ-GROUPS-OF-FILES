@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 import requests
 from supabase import create_client
 
-MAX_BOT_API_DOWNLOAD_BYTES = 20 * 1024 * 1024
+MAX_BOT_API_DOWNLOAD_BYTES = 19 * 1024 * 1024
 
 def required(name: str) -> str:
     value = os.environ.get(name, "").strip()
