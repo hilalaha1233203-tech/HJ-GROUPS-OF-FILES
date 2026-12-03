@@ -92,3 +92,18 @@ No 950-item bulk operation was performed.
 
 ### Safety
 Only newly-created derivative chunk messages may be removed on a failed run. Original Telegram media is never part of cleanup.
+
+
+## Streaming mapping integrity update — 2026-12-03
+
+The manual single-message and split-one workflows are being updated to populate the HJ Web `streaming_media_sources.sha256` field.
+
+- Single-message lazy mapping still reads exactly one source row, verifies the Bot API `file_id`, downloads only that one source (<=19 MiB) in bounded 1 MiB blocks, computes SHA-256, and writes one verified mapping.
+- Split-one still processes exactly one selected original message. It splits into <=19 MiB chunks, with a maximum of 20 parts per media item to match the Cloudflare Worker request cap.
+- Each newly uploaded part is re-read from Telegram, its size is checked against the local part, and SHA-256 is computed locally before the mapping insert.
+- Post-write verification now checks each part's SHA-256 as well as message ID, file ID, size, part index, and assembled size.
+- The original Telegram source message remains untouched. Cleanup applies only to newly-created derivative chunk messages if the mapping fails.
+- The Worker uses SHA-256 to validate each cached chunk before serving it. The HJ Web migration adding the nullable `sha256` column and source-group uniqueness is pending in HJ-GROUPS-WEB PR #13; do not run these updated workflows against Production until that migration is approved and applied.
+- No bulk scan or bulk mapping of the approximately 950 episodes is performed.
+
+**Verification:** code changes are on this review branch only. No GitHub Actions workflow with live Telegram secrets was run for these changes; no Telegram upload or HJ Web mapping was executed.
