@@ -92,3 +92,23 @@ No 950-item bulk operation was performed.
 
 ### Safety
 Only newly-created derivative chunk messages may be removed on a failed run. Original Telegram media is never part of cleanup.
+
+
+## 2026-12-03 ecosystem merge-readiness audit
+
+### Verified from current repository/control-plane evidence
+- Files PR #8 is merged into main.
+- The existing manual single-item lazy mapping and split workflows are present in the status history, but the status still records that they have not been run with real GitHub Actions secrets.
+- No bulk mapping, bulk upload, bulk compression, or 950-episode operation was run in this audit.
+- No Telegram session was regenerated; no original Telegram message or media was edited/deleted.
+- The current HJ Telegram Streaming production main source uses HJ Web Supabase configuration for its media-index/chunk lookups; the reviewed Worker source does not call this Files repository at runtime.
+- The alternative Streaming Worker PR #8 that reads HJ Web public.streaming_media_sources is still OPEN/DRAFT and is not production code. It must not be treated as deployed mapping behavior.
+
+### NOT VERIFIED — needs owner action
+- Run the manual one-message mapping workflow with approved real secrets and one explicitly selected test message.
+- Run the manual split-one workflow with one approved test source only, verify each newly-created <=19 MiB derivative chunk, and verify Worker reassembly/Range behavior before any wider use.
+- Inspect the compression runner separately before any use; do not run the legacy in-place compressor against originals.
+- Confirm the live HJ Web schema/mapping rows only after explicit database approval.
+
+### Safety
+This audit changed only this status document on an isolated review branch. No production content, Telegram secrets/session, source media, Supabase DB, R2 lifecycle, website runtime, or Worker runtime was changed. No bulk operation was performed.
