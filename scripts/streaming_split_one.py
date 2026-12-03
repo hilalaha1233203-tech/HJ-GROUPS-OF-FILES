@@ -96,8 +96,9 @@ async def upload_parts(api_id, api_hash, bot_token, target_chat_id, parts):
             file_size = int(doc.file_size or 0)
             if not file_id:
                 raise RuntimeError(f"Uploaded part {index} has no Telegram file_id.")
-            if file_size <= 0 or file_size > CHUNK_BYTES:
-                raise RuntimeError(f"Uploaded part {index} has invalid size {file_size}; expected <= {CHUNK_BYTES}.")
+            local_size = part_path.stat().st_size
+            if file_size <= 0 or file_size > CHUNK_BYTES or file_size != local_size:
+                raise RuntimeError(f"Uploaded part {index} size does not match the verified local chunk.")
             digest = hashlib.sha256()
             with part_path.open("rb") as part_stream:
                 for block in iter(lambda: part_stream.read(1024 * 1024), b""):
