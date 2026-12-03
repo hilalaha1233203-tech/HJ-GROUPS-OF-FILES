@@ -57,8 +57,9 @@ def main():
     source = rows[0]
 
     file_id = str(source.get("file_id") or "").strip()
-    if not file_id:
-        raise RuntimeError("Indexed row has no file_id; no mapping was written.")
+    file_unique_id = str(source.get("file_unique_id") or "").strip()
+    if not file_id or not file_unique_id:
+        raise RuntimeError("Indexed row has no verified file_id/file_unique_id; no mapping was written.")
 
     file_size = int(source.get("file_size") or 0)
     if file_size <= 0:
@@ -131,7 +132,7 @@ def main():
         "source_telegram_message_id": source_message_id,
         "media_kind": media_kind,
         "file_id": file_id,
-        "file_unique_id": str(source.get("file_unique_id") or ""),
+        "file_unique_id": file_unique_id,
         "file_name": str(source.get("file_name") or ("book.pdf" if media_kind == "document" else "audio.m4a")),
         "mime_type": str(source.get("mime_type") or "application/octet-stream"),
         "file_size": file_size,
