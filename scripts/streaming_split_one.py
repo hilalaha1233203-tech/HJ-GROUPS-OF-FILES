@@ -10,6 +10,7 @@ This is an ephemeral, manual maintenance operation:
 """
 
 import asyncio
+import hashlib
 import os
 import tempfile
 import uuid
@@ -19,6 +20,7 @@ from pyrogram import Client
 from supabase import create_client
 
 CHUNK_BYTES = 19 * 1024 * 1024
+MAX_PARTS = 20
 
 def required(name: str) -> str:
     value = os.environ.get(name, "").strip()
@@ -96,8 +98,13 @@ async def upload_parts(api_id, api_hash, bot_token, target_chat_id, parts):
                 raise RuntimeError(f"Uploaded part {index} has no Telegram file_id.")
             if file_size <= 0 or file_size > CHUNK_BYTES:
                 raise RuntimeError(f"Uploaded part {index} has invalid size {file_size}; expected <= {CHUNK_BYTES}.")
+            digest = hashlib.sha256()
+            with part_path.open("rb") as part_stream:
+                for block in iter(lambda: part_stream.read(1024 * 1024), b""):
+                    digest.update(block)
             uploaded.append({"message_id":int(verified.id),"file_id":file_id,
-                             "file_unique_id":file_unique_id,"file_size":file_size})
+                             "file_unique_id":file_unique_id,"file_size":file_size,
+                             "sha256":digest.hexdigest()})
             print(f"[UPLOAD] part={index} verified message_id={verified.id} size={file_size}", flush=True)
     except Exception:
         try:
@@ -139,13 +146,14 @@ async def map_parts(web_url, web_key, content_kind, original_message_id, origina
                      "file_id":item["file_id"],"file_unique_id":item["file_unique_id"],
                      "file_name":original_info["file_name"],"mime_type":original_info["mime_type"],
                      "file_size":item["file_size"],"assembled_file_size":assembled_size,
+                     "sha256":item["sha256"],
                      "duration":original_info["duration"],"width":original_info["width"],
                      "height":original_info["height"]})
     insert = sb.table("streaming_media_sources").insert(rows).execute()
     if len(insert.data or []) != len(rows):
         raise RuntimeError("Supabase mapping insert did not return every chunk row.")
     check = (sb.table("streaming_media_sources")
-             .select("part_index,part_count,original_telegram_message_id,source_telegram_message_id,file_id,file_size,assembled_file_size")
+             .select("part_index,part_count,original_telegram_message_id,source_telegram_message_id,file_id,file_size,assembled_file_size,sha256")
              .eq("media_kind", original_info["kind"]).eq("original_telegram_message_id", original_message_id)
              .order("part_index").limit(200).execute())
     rows_after = check.data or []
@@ -160,6 +168,8 @@ async def map_parts(web_url, web_key, content_kind, original_message_id, origina
             raise RuntimeError("Post-write chunk size verification failed.")
         if int(actual["assembled_file_size"]) != assembled_size:
             raise RuntimeError("Post-write assembled size verification failed.")
+        if str(actual.get("sha256") or "") != str(expected["sha256"]):
+            raise RuntimeError("Post-write chunk SHA-256 verification failed.")
     return source_group, content_id
 
 async def main():
@@ -193,6 +203,8 @@ async def main():
                 part_path.write_bytes(chunk)
                 if part_path.stat().st_size<=0 or part_path.stat().st_size>CHUNK_BYTES: raise RuntimeError("Created chunk has invalid size.")
                 parts.append(part_path); index += 1
+        if len(parts) > MAX_PARTS:
+            raise RuntimeError(f"Source requires {len(parts)} parts; Worker supports at most {MAX_PARTS} parts per media item.")
         print(f"[SPLIT] source_message_id={source_message_id} original_bytes={actual_size} parts={len(parts)} max_part_bytes={CHUNK_BYTES}",flush=True)
         uploaded=await upload_parts(api_id,api_hash,bot_token,target_chat_id,parts)
         try:
