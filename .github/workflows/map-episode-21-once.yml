@@ -1,0 +1,64 @@
+name: HJ One-Time Episode 1 Media Mapping
+
+on:
+  push:
+    branches:
+      - maintenance/map-episode-21
+
+permissions:
+  contents: read
+
+jobs:
+  map-one-episode:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+      FILES_SUPABASE_URL: ${{ secrets.FILES_SUPABASE_URL }}
+      FILES_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.FILES_SUPABASE_SERVICE_ROLE_KEY }}
+      WEB_SUPABASE_URL: ${{ secrets.WEB_SUPABASE_URL }}
+      WEB_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.WEB_SUPABASE_SERVICE_ROLE_KEY }}
+      CONTENT_KIND: audio
+      SOURCE_MESSAGE_ID: "21"
+      WORKER_STATUS_URL: https://hj-telegram-streaming.hilalaha1233203.workers.dev/telegram/status?ping=1
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Verify maintenance bot matches Production Worker bot
+        run: |
+          python - <<'PY'
+          import os
+          import requests
+
+          token = os.environ["BOT_TOKEN"].strip()
+          if not token:
+              raise SystemExit("BOT_TOKEN is not configured.")
+
+          bot = requests.get(
+              f"https://api.telegram.org/bot{token}/getMe",
+              timeout=20,
+          ).json()
+          worker = requests.get(os.environ["WORKER_STATUS_URL"], timeout=20).json()
+
+          if not bot.get("ok") or not bot.get("result", {}).get("id"):
+              raise SystemExit("Maintenance Bot API getMe verification failed.")
+          worker_id = (worker.get("botIdentity") or {}).get("id")
+          if not worker.get("ok") or not worker_id:
+              raise SystemExit("Production Worker bot identity check failed.")
+          if int(bot["result"]["id"]) != int(worker_id):
+              raise SystemExit("Bot identity mismatch; refusing to create a media mapping.")
+
+          print("Verified: HJ Files maintenance bot and Production Worker use the same Telegram bot identity.")
+          PY
+
+      - name: Install mapping dependencies
+        run: python -m pip install -r requirements-maintenance.txt requests
+
+      - name: Verify and map exactly Episode 1 (Telegram message 21)
+        run: python scripts/streaming_lazy_mapper.py
