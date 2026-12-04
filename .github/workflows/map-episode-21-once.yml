@@ -1,9 +1,7 @@
 name: HJ One-Time Episode 1 Media Mapping
 
 on:
-  push:
-    branches:
-      - maintenance/map-episode-21
+  workflow_dispatch:
 
 permissions:
   contents: read
